@@ -4,7 +4,9 @@ const crypto = require('crypto');
 const multer = require('multer');
 const AppError = require('./AppError');
 
-const uploadDir = path.join(__dirname, '..', '..', 'uploads', 'posters');
+const uploadDir = process.env.VERCEL
+  ? path.join('/tmp', 'uploads', 'posters')
+  : path.join(__dirname, '..', '..', 'uploads', 'posters');
 fs.mkdirSync(uploadDir, { recursive: true });
 
 const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp']);
