@@ -1,0 +1,9 @@
+node_modules/
+*.zip
+.env
+.env.*
+!.env.example
+uploads/posters/*
+!uploads/posters/.gitkeep
+*.log
+.DS_Store

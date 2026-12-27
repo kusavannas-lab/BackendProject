@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Login — MallCine</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div id="navbar"></div>
+
+  <main class="auth-main">
+    <div class="form-card">
+      <span class="pill pill-red" style="margin-bottom:10px;">ADMINISTRATION PORTAL</span>
+      <h2 style="margin-bottom:6px;">Mall Administrator Login</h2>
+      <p class="section-subtitle" style="margin-bottom:22px;">
+        Sign in with the seeded administrator credentials. Public admin registration is disabled.
+      </p>
+
+      <div id="adminLoginAlert" class="alert"></div>
+
+      <form id="adminLoginForm">
+        <div class="form-group">
+          <label for="email">Admin Email</label>
+          <input type="email" id="email" required placeholder="Enter admin email" />
+        </div>
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input type="password" id="password" required placeholder="Enter admin password" />
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%; margin-top: 6px;">Sign In to Admin Dashboard</button>
+      </form>
+    </div>
+  </main>
+
+  <footer>
+    <div class="container">
+      <span id="footerMallInfo">MallCine — Single Mall Movie Ticket Booking System</span>
+    </div>
+  </footer>
+
+  <script src="/js/api.js"></script>
+  <script>
+    initNavbar();
+
+    document.getElementById('adminLoginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      hideAlert('adminLoginAlert');
+
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+      const submitBtn = e.target.querySelector('button[type="submit"]');
+      setButtonLoading(submitBtn, true, 'Verifying Admin...');
+
+      try {
+        const res = await apiRequest('/auth/login', {
+          method: 'POST',
+          body: JSON.stringify({ email, password })
+        });
+
+        if (res.data.user.role !== 'admin') {
+          clearAuth();
+          setButtonLoading(submitBtn, false);
+          showAlert('adminLoginAlert', 'Access denied. This portal is restricted to mall administrators.');
+          return;
+        }
+
+        saveAuth(res.data.token, res.data.user);
+        window.location.href = '/admin/dashboard.html';
+      } catch (err) {
+        setButtonLoading(submitBtn, false);
+        showAlert('adminLoginAlert', err.message);
+      }
+    });
+  </script>
+</body>
+</html>

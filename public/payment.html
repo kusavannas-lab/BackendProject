@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simulated Payment — MallCine</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div id="navbar"></div>
+
+  <section class="section">
+    <div class="container" style="max-width: 720px;">
+      <div id="payAlert" class="alert"></div>
+
+      <div class="card" style="margin-bottom: 20px;">
+        <div class="card-body">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
+            <h2>Simulated Payment Checkout</h2>
+            <span class="pill pill-yellow" id="payHoldBadge" style="display:inline-flex; align-items:center; gap:6px;">DEMO / SIMULATED GATEWAY</span>
+          </div>
+          <p class="section-subtitle" style="margin-bottom:16px;">
+            No real payment card or bank credentials are collected. Choose a simulated payment method to confirm your booking in MongoDB.
+          </p>
+          <div id="bookingSummaryBox" style="padding:16px; background:var(--bg-primary); border-radius:8px; border:1px solid var(--border-color);">
+            Loading booking summary...
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-body">
+          <form id="paymentForm">
+            <div class="form-group">
+              <label for="paymentMethod">Simulated Payment Method</label>
+              <select id="paymentMethod" required>
+                <option value="SIMULATED_UPI">Simulated UPI (Instant Demo)</option>
+                <option value="SIMULATED_CARD">Simulated Debit/Credit Card (Demo)</option>
+                <option value="SIMULATED_NETBANKING">Simulated NetBanking (Demo)</option>
+                <option value="SIMULATED_WALLET">Simulated Digital Wallet (Demo)</option>
+              </select>
+            </div>
+
+            <div style="display:flex; gap:12px; flex-wrap:wrap; margin-top:20px;">
+              <button type="submit" id="confirmPayBtn" class="btn btn-primary" style="flex:1;">Confirm Simulated Payment</button>
+              <button type="button" id="failPayBtn" class="btn btn-danger">Simulate Payment Failure</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="container">
+      <span id="footerMallInfo">MallCine — Single Mall Movie Ticket Booking System</span>
+    </div>
+  </footer>
+
+  <script src="/js/api.js"></script>
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const bookingId = params.get('bookingId');
+
+    async function loadBookingSummary() {
+      await initNavbar();
+      document.getElementById('payHoldBadge').innerHTML = `${animIcon('hourglass')} <span>DEMO / SIMULATED HOLD</span>`;
+      document.getElementById('confirmPayBtn').innerHTML = `${animIcon('pay')} <span>Confirm Simulated Payment</span>`;
+      document.getElementById('bookingSummaryBox').innerHTML = animLoader('ring', 'Verifying booking summary...');
+      if (!getToken()) {
+        window.location.href = `/login.html?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+        return;
+      }
+      if (!bookingId) {
+        showAlert('payAlert', 'Booking ID is missing.');
+        return;
+      }
+
+      try {
+        const res = await apiRequest(`/bookings/${encodeURIComponent(bookingId)}`);
+        const b = res.data.booking;
+
+        if (b.bookingStatus === 'CONFIRMED') {
+          window.location.href = `/booking-confirmation.html?bookingId=${encodeURIComponent(b.bookingId)}`;
+          return;
+        }
+
+        document.getElementById('bookingSummaryBox').innerHTML = `
+          <p><strong>Booking ID:</strong> ${escapeHtml(b.bookingId)}</p>
+          <p><strong>Movie:</strong> ${escapeHtml(b.movie ? b.movie.title : '')}</p>
+          <p><strong>Hall:</strong> ${escapeHtml(b.hall ? b.hall.hallName : '')}</p>
+          <p><strong>Show Date &amp; Time:</strong> ${formatDate(b.show.showDate)} at ${escapeHtml(b.show.startTime)} - ${escapeHtml(b.show.endTime)}</p>
+          <p><strong>Selected Seats:</strong> ${escapeHtml((b.selectedSeats || []).join(', '))}</p>
+          <p><strong>Status:</strong> <span class="pill ${statusPillClass(b.bookingStatus)}">${escapeHtml(b.bookingStatus)}</span></p>
+          <p style="font-size:1.25rem; margin-top:8px;"><strong>Total Amount:</strong> <span style="color:var(--accent-soft);">${formatCurrency(b.totalAmount)}</span></p>
+        `;
+      } catch (err) {
+        showAlert('payAlert', err.message);
+      }
+    }
+
+    async function submitPayment(outcome) {
+      hideAlert('payAlert');
+      const paymentMethod = document.getElementById('paymentMethod').value;
+      const confirmBtn = document.getElementById('confirmPayBtn');
+      const failBtn = document.getElementById('failPayBtn');
+      setButtonLoading(outcome === 'SUCCESS' ? confirmBtn : failBtn, true, outcome === 'SUCCESS' ? 'Processing...' : 'Simulating...');
+
+      try {
+        const res = await apiRequest(`/payments/${encodeURIComponent(bookingId)}/process`, {
+          method: 'POST',
+          body: JSON.stringify({ paymentMethod, simulateOutcome: outcome })
+        });
+        window.location.href = `/booking-confirmation.html?bookingId=${encodeURIComponent(res.data.booking.bookingId)}`;
+      } catch (err) {
+        setButtonLoading(outcome === 'SUCCESS' ? confirmBtn : failBtn, false);
+        showAlert('payAlert', err.message);
+      }
+    }
+
+    document.getElementById('paymentForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      submitPayment('SUCCESS');
+    });
+
+    document.getElementById('failPayBtn').addEventListener('click', () => {
+      submitPayment('FAIL');
+    });
+
+    loadBookingSummary();
+  </script>
+</body>
+</html>

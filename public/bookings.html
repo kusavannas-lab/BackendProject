@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Bookings — MallCine</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div id="navbar"></div>
+
+  <section class="section">
+    <div class="container">
+      <div class="section-header">
+        <div>
+          <h2>My Bookings</h2>
+          <p class="section-subtitle">View upcoming and previous movie ticket bookings</p>
+        </div>
+        <a href="/movies.html" class="btn btn-primary btn-sm">Book Another Movie</a>
+      </div>
+
+      <div id="bookingsAlert" class="alert"></div>
+
+      <h3 style="margin-bottom:12px;">Upcoming Bookings</h3>
+      <div id="upcomingBookings" style="display:grid; gap:14px; margin-bottom:32px;"></div>
+
+      <h3 style="margin-bottom:12px;">Previous / Past / Cancelled Bookings</h3>
+      <div id="pastBookings" style="display:grid; gap:14px;"></div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="container">
+      <span id="footerMallInfo">MallCine — Single Mall Movie Ticket Booking System</span>
+    </div>
+  </footer>
+
+  <script src="/js/api.js"></script>
+  <script>
+    function renderBookingItem(b) {
+      const canCancel = ['PENDING', 'CONFIRMED'].includes(b.bookingStatus);
+      const isPending = b.bookingStatus === 'PENDING';
+
+      return `
+        <div class="card">
+          <div class="card-body" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px;">
+            <div>
+              <div style="display:flex; gap:8px; align-items:center; margin-bottom:6px;">
+                <strong>${escapeHtml(b.bookingId)}</strong>
+                <span class="pill ${statusPillClass(b.bookingStatus)}">${escapeHtml(b.bookingStatus)}</span>
+              </div>
+              <h3 style="font-size:1.1rem;">${escapeHtml(b.movie ? b.movie.title : 'Movie')}</h3>
+              <p class="section-subtitle">
+                ${escapeHtml(b.hall ? b.hall.hallName : '')} • ${formatDate(b.show ? b.show.showDate : null)} • ${escapeHtml(b.show ? b.show.startTime : '')}
+              </p>
+              <p style="font-size:0.9rem; margin-top:4px;">
+                Seats: <strong>${escapeHtml((b.selectedSeats || []).join(', '))}</strong> • Amount: <strong>${formatCurrency(b.totalAmount)}</strong>
+              </p>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <a href="/booking-confirmation.html?bookingId=${encodeURIComponent(b.bookingId)}" class="btn btn-outline btn-sm">View Ticket</a>
+              ${isPending ? `<a href="/payment.html?bookingId=${encodeURIComponent(b.bookingId)}" class="btn btn-primary btn-sm">Pay Now</a>` : ''}
+              ${canCancel ? `<button class="btn btn-danger btn-sm" onclick="cancelMyBooking('${escapeHtml(b.bookingId)}')">Cancel Booking</button>` : ''}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    async function loadMyBookings() {
+      await initNavbar('bookings');
+      if (!getToken()) {
+        window.location.href = '/login.html?redirect=/bookings.html';
+        return;
+      }
+
+      document.getElementById('upcomingBookings').innerHTML = animLoader('dots', 'Loading your tickets...');
+
+      try {
+        const res = await apiRequest('/bookings/my-bookings');
+        const bookings = res.data.bookings || [];
+        const now = Date.now();
+
+        const upcoming = bookings.filter((b) =>
+          ['PENDING', 'CONFIRMED'].includes(b.bookingStatus) &&
+          b.show && new Date(b.show.startDateTime).getTime() >= now
+        );
+        const past = bookings.filter((b) => !upcoming.includes(b));
+
+        document.getElementById('upcomingBookings').innerHTML = upcoming.length
+          ? upcoming.map(renderBookingItem).join('')
+          : '<p class="section-subtitle">No upcoming bookings found.</p>';
+
+        document.getElementById('pastBookings').innerHTML = past.length
+          ? past.map(renderBookingItem).join('')
+          : '<p class="section-subtitle">No previous bookings found.</p>';
+      } catch (err) {
+        showAlert('bookingsAlert', err.message);
+      }
+    }
+
+    async function cancelMyBooking(bookingId) {
+      if (!confirm(`Cancel booking ${bookingId}? Seats will be released immediately.`)) return;
+      hideAlert('bookingsAlert');
+      try {
+        await apiRequest(`/bookings/${encodeURIComponent(bookingId)}/cancel`, {
+          method: 'PATCH',
+          body: JSON.stringify({ reason: 'Cancelled by customer from My Bookings' })
+        });
+        showAlert('bookingsAlert', `Booking ${bookingId} cancelled successfully.`, 'success');
+        loadMyBookings();
+      } catch (err) {
+        showAlert('bookingsAlert', err.message);
+      }
+    }
+
+    loadMyBookings();
+  </script>
+</body>
+</html>

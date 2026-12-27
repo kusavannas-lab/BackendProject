@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Booking Confirmation — MallCine</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div id="navbar"></div>
+
+  <section class="section">
+    <div class="container" style="max-width: 700px;">
+      <div id="confirmAlert" class="alert"></div>
+
+      <div class="card" id="ticketCard">
+        <div class="card-body">Loading ticket confirmation...</div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="container">
+      <span id="footerMallInfo">MallCine — Single Mall Movie Ticket Booking System</span>
+    </div>
+  </footer>
+
+  <script src="/js/api.js"></script>
+  <script>
+    async function loadConfirmation() {
+      await initNavbar('bookings');
+      if (!getToken()) {
+        window.location.href = '/login.html';
+        return;
+      }
+
+      const params = new URLSearchParams(window.location.search);
+      const bookingId = params.get('bookingId');
+      if (!bookingId) {
+        showAlert('confirmAlert', 'Booking ID missing.');
+        return;
+      }
+
+      try {
+        const res = await apiRequest(`/bookings/${encodeURIComponent(bookingId)}`);
+        const { booking: b, payment } = res.data;
+
+        document.getElementById('ticketCard').innerHTML = `
+          <div class="card-body">
+            <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px dashed var(--border-color); padding-bottom:16px; margin-bottom:18px; flex-wrap:wrap; gap:10px;">
+              <div>
+                <span class="pill pill-red">MALLCINE E-TICKET</span>
+                <h2 style="margin-top:8px;">${escapeHtml(b.movie ? b.movie.title : '')}</h2>
+              </div>
+              <span class="pill ${statusPillClass(b.bookingStatus)}" style="font-size:0.9rem;">${escapeHtml(b.bookingStatus)}</span>
+            </div>
+
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:14px; margin-bottom:20px;">
+              <div>
+                <div class="section-subtitle">Booking ID</div>
+                <strong>${escapeHtml(b.bookingId)}</strong>
+              </div>
+              <div>
+                <div class="section-subtitle">Cinema Hall</div>
+                <strong>${escapeHtml(b.hall ? b.hall.hallName : '')}</strong>
+              </div>
+              <div>
+                <div class="section-subtitle">Show Date &amp; Time</div>
+                <strong>${formatDate(b.show.showDate)} • ${escapeHtml(b.show.startTime)} - ${escapeHtml(b.show.endTime)}</strong>
+              </div>
+              <div>
+                <div class="section-subtitle">Selected Seats</div>
+                <strong>${escapeHtml((b.selectedSeats || []).join(', '))}</strong>
+              </div>
+              <div>
+                <div class="section-subtitle">Amount Paid</div>
+                <strong style="color:var(--accent-soft);">${formatCurrency(b.totalAmount)}</strong>
+              </div>
+              <div>
+                <div class="section-subtitle">Simulated Transaction ID</div>
+                <strong>${escapeHtml(payment ? payment.transactionId : 'N/A')}</strong>
+              </div>
+            </div>
+
+            <div style="display:flex; gap:12px; flex-wrap:wrap;">
+              <button onclick="window.print()" class="btn btn-outline">Print Ticket</button>
+              <a href="/bookings.html" class="btn btn-primary">Go to My Bookings</a>
+            </div>
+          </div>
+        `;
+      } catch (err) {
+        showAlert('confirmAlert', err.message);
+      }
+    }
+
+    loadConfirmation();
+  </script>
+</body>
+</html>

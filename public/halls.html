@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Three Cinema Halls — MallCine</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div id="navbar"></div>
+
+  <section class="section">
+    <div class="container">
+      <div class="section-header">
+        <div>
+          <h2>Three Cinema Halls</h2>
+          <p class="section-subtitle" id="mallHallSubtitle">Select a hall and showtime to proceed to seat selection</p>
+        </div>
+      </div>
+
+      <div id="hallsContainer" class="grid-halls"></div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="container">
+      <span id="footerMallInfo">MallCine — Single Mall Movie Ticket Booking System</span>
+    </div>
+  </footer>
+
+  <script src="/js/api.js"></script>
+  <script>
+    async function loadHallsPage() {
+      await initNavbar('halls');
+      const container = document.getElementById('hallsContainer');
+      container.innerHTML = animLoader('ripple', 'Loading 3 cinema halls...');
+      const params = new URLSearchParams(window.location.search);
+      const selectedHallId = params.get('hall');
+
+      try {
+        const res = await apiRequest('/halls');
+        const { mall, halls } = res.data;
+
+        document.getElementById('mallHallSubtitle').textContent =
+          `${mall.name} (${mall.totalHalls} Fixed Cinema Halls) — Pick a showtime below`;
+
+        container.innerHTML = halls.map((hall) => {
+          const highlight = selectedHallId === hall._id ? 'border-color: var(--accent-blue);' : '';
+          const shows = hall.upcomingShows || [];
+
+          return `
+            <div class="card" style="${highlight}">
+              <div class="card-body">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                  <span class="pill pill-red">Hall #${hall.hallNumber}</span>
+                  <span class="pill ${hall.isActive ? 'pill-green' : 'pill-red'}">${hall.isActive ? 'Active' : 'Inactive'}</span>
+                </div>
+                <h3 style="margin-bottom:4px;">${escapeHtml(hall.hallName)}</h3>
+                <p class="section-subtitle" style="margin-bottom:16px;">
+                  ${hall.totalSeats} Total Seats (${hall.rows} rows × ${hall.seatsPerRow} seats/row)
+                </p>
+
+                <h4 style="font-size:0.9rem; margin-bottom:10px; color:var(--text-secondary);">Upcoming Show Timings</h4>
+                <div style="display:grid; gap:10px;">
+                  ${
+                    shows.length
+                      ? shows.slice(0, 8).map((s) => `
+                          <div style="padding:10px 12px; background:var(--bg-primary); border-radius:8px; border:1px solid var(--border-color); display:flex; justify-content:space-between; align-items:center; gap:10px;">
+                            <div>
+                              <strong style="font-size:0.92rem;">${escapeHtml(s.movie ? s.movie.title : 'Movie')}</strong>
+                              <div class="section-subtitle" style="font-size:0.78rem;">
+                                ${formatDate(s.showDate)} • ${escapeHtml(s.startTime)} - ${escapeHtml(s.endTime)}
+                              </div>
+                            </div>
+                            <a href="/seats.html?showId=${s._id}" class="btn btn-primary btn-sm" style="white-space:nowrap;">
+                              ${formatCurrency(s.ticketPrice)} • Book
+                            </a>
+                          </div>
+                        `).join('')
+                      : '<p class="section-subtitle">No active upcoming shows in this hall.</p>'
+                  }
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      } catch (err) {
+        container.innerHTML = `<div class="alert alert-error show">${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    loadHallsPage();
+  </script>
+</body>
+</html>

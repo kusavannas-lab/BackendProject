@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Select Seats — MallCine</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div id="navbar"></div>
+
+  <section class="section" style="padding: 26px 0 34px;">
+    <div class="container">
+      <div id="seatAlert" class="alert"></div>
+
+      <!-- Horizontal Date Selector Strip -->
+      <div id="dateStrip" class="date-strip"></div>
+
+      <!-- Two-Column Booking Studio -->
+      <div class="booking-studio">
+        <!-- Left Panel: Movie Info, Showtimes, Selected Tickets, Total & Buy -->
+        <div class="studio-left">
+          <div id="movieSummaryCard" class="studio-movie-hero">
+            <div class="section-subtitle">Loading movie details...</div>
+          </div>
+
+          <div>
+            <p class="section-subtitle" style="margin-bottom: 10px; font-size: 0.82rem;">Selected Time</p>
+            <div id="timePillsGrid" class="time-grid"></div>
+          </div>
+
+          <div>
+            <p class="section-subtitle" style="margin-bottom: 10px; font-size: 0.82rem;">Selected Tickets</p>
+            <div id="selectedTicketsGrid" class="ticket-chips-grid">
+              <div class="section-subtitle" style="font-size: 0.84rem;">Select seats from the seat map on the right.</div>
+            </div>
+          </div>
+
+          <div class="studio-checkout-bar">
+            <div>
+              <span class="section-subtitle" style="font-size: 0.86rem;">Total:</span>
+              <strong id="totalPriceText" style="font-size: 1.55rem; margin-left: 8px;">₹0</strong>
+            </div>
+            <button id="proceedBtn" class="btn btn-primary" style="min-width: 150px;" disabled>Buy</button>
+          </div>
+        </div>
+
+        <!-- Right Panel: Screen Arc, Seat Map, Legend -->
+        <div class="studio-right">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+            <span class="pill pill-green" id="seatSyncBadge" style="display:inline-flex; align-items:center; gap:6px;">Real-time Seat Map</span>
+            <span class="pill" id="seatTimerBadge" style="display:inline-flex; align-items:center; gap:6px;">10m Seat Hold</span>
+          </div>
+          <div class="screen-banner">SCREEN</div>
+          <div id="seatGrid" class="seat-grid-wrapper"></div>
+
+          <div class="seat-legend">
+            <div class="legend-item">
+              <span class="legend-box" style="background:var(--seat-selected); box-shadow:0 0 8px rgba(56,152,255,0.6);"></span>
+              Selected
+            </div>
+            <div class="legend-item">
+              <span class="legend-box" style="background:var(--seat-available); border:1px solid rgba(96,165,250,0.28);"></span>
+              Available
+            </div>
+            <div class="legend-item">
+              <span class="legend-box" style="background:var(--seat-booked); border:1px solid rgba(255,255,255,0.08);"></span>
+              Booked
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="container">
+      <span id="footerMallInfo">MallCine — Single Mall Movie Ticket Booking System</span>
+    </div>
+  </footer>
+
+  <script src="/js/api.js"></script>
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    let activeShowId = params.get('showId');
+    let allMovieShows = [];
+    let selectedDateKey = '';
+    let seatsData = [];
+    const selectedSeatSet = new Set();
+
+    function getDateKey(dateVal) {
+      return new Date(dateVal).toISOString().slice(0, 10);
+    }
+
+    function renderDateStrip() {
+      const uniqueDates = [];
+      const seen = new Set();
+      for (const s of allMovieShows) {
+        const key = getDateKey(s.showDate);
+        if (!seen.has(key)) {
+          seen.add(key);
+          uniqueDates.push(new Date(s.showDate));
+        }
+      }
+
+      const strip = document.getElementById('dateStrip');
+      strip.innerHTML = uniqueDates.map((d) => {
+        const key = getDateKey(d);
+        const dayName = d.toLocaleDateString('en-US', { weekday: 'short' });
+        const dayNum = d.getDate();
+        const isActive = key === selectedDateKey;
+        return `
+          <button type="button" class="date-chip ${isActive ? 'active' : ''}" data-date="${key}">
+            <span class="day-name">${dayName}</span>
+            <span class="day-num">${dayNum}</span>
+          </button>
+        `;
+      }).join('');
+
+      strip.querySelectorAll('.date-chip').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          selectedDateKey = btn.dataset.date;
+          const matchingShows = allMovieShows.filter((s) => getDateKey(s.showDate) === selectedDateKey);
+          if (matchingShows.length) {
+            switchShow(matchingShows[0]._id);
+          }
+        });
+      });
+    }
+
+    function renderTimePills() {
+      const dayShows = allMovieShows.filter((s) => getDateKey(s.showDate) === selectedDateKey);
+      const grid = document.getElementById('timePillsGrid');
+      grid.innerHTML = dayShows.map((s) => `
+        <button type="button" class="time-pill ${s._id === activeShowId ? 'active' : ''}" data-show="${s._id}">
+          <strong>${escapeHtml(s.startTime)}</strong>
+          <small>${escapeHtml(s.hall ? `Hall ${s.hall.hallNumber}` : '')} • ${formatCurrency(s.ticketPrice)}</small>
+        </button>
+      `).join('');
+
+      grid.querySelectorAll('.time-pill').forEach((btn) => {
+        btn.addEventListener('click', () => switchShow(btn.dataset.show));
+      });
+    }
+
+    function updateSummary() {
+      const chosen = seatsData.filter((s) => selectedSeatSet.has(s.seatNumber));
+      const total = chosen.reduce((sum, s) => sum + s.price, 0);
+
+      const ticketsGrid = document.getElementById('selectedTicketsGrid');
+      if (!chosen.length) {
+        ticketsGrid.innerHTML = '<div class="section-subtitle" style="font-size: 0.84rem;">Select seats from the seat map on the right.</div>';
+      } else {
+        ticketsGrid.innerHTML = chosen.map((s) => `
+          <div class="ticket-chip">
+            <div>
+              <strong>${escapeHtml(s.rowLabel)}</strong> <span class="section-subtitle">Row</span>
+              <strong style="margin-left:6px;">${String(s.seatInRow).padStart(2, '0')}</strong> <span class="section-subtitle">Seat</span>
+              <div class="section-subtitle" style="font-size:0.75rem;">${escapeHtml(s.category)} • ${formatCurrency(s.price)}</div>
+            </div>
+            <button type="button" title="Remove seat" onclick="window.__removeSeat('${escapeHtml(s.seatNumber)}')">×</button>
+          </div>
+        `).join('');
+      }
+
+      document.getElementById('totalPriceText').textContent = formatCurrency(total);
+      document.getElementById('proceedBtn').disabled = chosen.length === 0;
+    }
+
+    window.__removeSeat = (seatNumber) => {
+      selectedSeatSet.delete(seatNumber);
+      renderSeatsGrid();
+      updateSummary();
+    };
+
+    function renderSeatsGrid() {
+      const rowsMap = new Map();
+      for (const seat of seatsData) {
+        if (!rowsMap.has(seat.rowLabel)) rowsMap.set(seat.rowLabel, []);
+        rowsMap.get(seat.rowLabel).push(seat);
+      }
+
+      const grid = document.getElementById('seatGrid');
+      grid.innerHTML = '';
+
+      for (const [rowLabel, rowSeats] of rowsMap.entries()) {
+        const rowDiv = document.createElement('div');
+        rowDiv.className = 'seat-row';
+
+        const leftLabel = document.createElement('span');
+        leftLabel.className = 'row-label';
+        leftLabel.textContent = rowLabel;
+        rowDiv.appendChild(leftLabel);
+
+        rowSeats.sort((a, b) => a.seatInRow - b.seatInRow);
+        for (const seat of rowSeats) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = seat.isAvailable ? seat.seatInRow : '×';
+          btn.title = `${seat.seatNumber} • ${seat.category} • ${formatCurrency(seat.price)}`;
+
+          const isSelected = selectedSeatSet.has(seat.seatNumber);
+          const stateClass = !seat.isAvailable ? 'booked' : isSelected ? 'selected' : 'available';
+          const premiumClass = seat.category === 'Premium' ? 'premium-ring' : '';
+          btn.className = `seat-btn ${stateClass} ${premiumClass}`;
+          btn.disabled = !seat.isAvailable;
+
+          if (seat.isAvailable) {
+            btn.addEventListener('click', () => {
+              if (selectedSeatSet.has(seat.seatNumber)) {
+                selectedSeatSet.delete(seat.seatNumber);
+              } else {
+                if (selectedSeatSet.size >= 10) {
+                  showAlert('seatAlert', 'Maximum 10 seats can be booked at once.');
+                  return;
+                }
+                hideAlert('seatAlert');
+                selectedSeatSet.add(seat.seatNumber);
+              }
+              renderSeatsGrid();
+              updateSummary();
+            });
+          }
+
+          rowDiv.appendChild(btn);
+        }
+
+        const rightLabel = document.createElement('span');
+        rightLabel.className = 'row-label';
+        rightLabel.textContent = rowLabel;
+        rowDiv.appendChild(rightLabel);
+
+        grid.appendChild(rowDiv);
+      }
+    }
+
+    async function switchShow(newShowId) {
+      activeShowId = newShowId;
+      selectedSeatSet.clear();
+      const url = new URL(window.location.href);
+      url.searchParams.set('showId', newShowId);
+      window.history.replaceState({}, '', url);
+      await loadShowSeats(false);
+    }
+
+    async function loadShowSeats(fetchMovieShows = true) {
+      if (!activeShowId) {
+        showAlert('seatAlert', 'No show selected. Please pick a show from Movies or Halls.');
+        return;
+      }
+
+      document.getElementById('seatGrid').innerHTML = animLoader('ring', 'Loading live seat layout...');
+
+      try {
+        const res = await apiRequest(`/shows/${activeShowId}/seats`);
+        const { show, seats } = res.data;
+        seatsData = seats;
+        selectedDateKey = getDateKey(show.showDate);
+
+        if (fetchMovieShows && show.movie && show.movie._id) {
+          const movieRes = await apiRequest(`/movies/${show.movie._id}`);
+          allMovieShows = movieRes.data.shows || [show];
+          const movie = movieRes.data.movie || show.movie;
+
+          document.getElementById('movieSummaryCard').innerHTML = `
+            <img class="studio-poster" src="${escapeHtml(movie.poster || '/images/default-poster.svg')}" alt="${escapeHtml(movie.title)}" />
+            <div>
+              <h1 style="font-size:1.55rem; line-height:1.2; margin-bottom:4px;">${escapeHtml(movie.title)}</h1>
+              <p class="section-subtitle" style="font-size:0.82rem; margin-bottom:10px;">
+                ${escapeHtml(movie.language)} • ${Math.floor(movie.duration / 60)}h ${movie.duration % 60}m • ${escapeHtml(show.hall.hallName)}
+              </p>
+              <p class="section-subtitle" style="font-size:0.83rem; line-height:1.45;">
+                ${escapeHtml((movie.description || '').slice(0, 150))}...
+              </p>
+              <div class="studio-stats">
+                <div>
+                  <div class="studio-stat-label">Rating</div>
+                  <div class="studio-stat-val">${escapeHtml(movie.rating || 'UA')}</div>
+                </div>
+                <div>
+                  <div class="studio-stat-label">Genre</div>
+                  <div class="studio-stat-val">${escapeHtml(movie.genre || 'Cinema')}</div>
+                </div>
+                <div>
+                  <div class="studio-stat-label">Premium</div>
+                  <div class="studio-stat-val">${formatCurrency(Math.round(show.ticketPrice * (show.hall.premiumMultiplier || 1.4)))}</div>
+                </div>
+              </div>
+            </div>
+          `;
+        }
+
+        renderDateStrip();
+        renderTimePills();
+        renderSeatsGrid();
+        updateSummary();
+      } catch (err) {
+        showAlert('seatAlert', err.message);
+      }
+    }
+
+    document.getElementById('proceedBtn').addEventListener('click', async () => {
+      hideAlert('seatAlert');
+      const token = getToken();
+      if (!token) {
+        const returnUrl = encodeURIComponent(window.location.pathname + window.location.search);
+        window.location.href = `/login.html?redirect=${returnUrl}`;
+        return;
+      }
+
+      const btn = document.getElementById('proceedBtn');
+      setButtonLoading(btn, true, 'Reserving...');
+
+      try {
+        const res = await apiRequest('/bookings', {
+          method: 'POST',
+          body: JSON.stringify({
+            showId: activeShowId,
+            selectedSeats: Array.from(selectedSeatSet)
+          })
+        });
+        window.location.href = `/payment.html?bookingId=${encodeURIComponent(res.data.booking.bookingId)}`;
+      } catch (err) {
+        showAlert('seatAlert', err.message);
+        setButtonLoading(btn, false);
+        btn.innerHTML = `${animIcon('pay')} <span>Buy</span>`;
+        loadShowSeats(false);
+      }
+    });
+
+    initNavbar().then(() => {
+      document.getElementById('seatSyncBadge').innerHTML = `${animIcon('signal')} <span>Live Seat Sync</span>`;
+      document.getElementById('seatTimerBadge').innerHTML = `${animIcon('hourglass')} <span>10m Hold</span>`;
+      document.getElementById('proceedBtn').innerHTML = `${animIcon('pay')} <span>Buy</span>`;
+      loadShowSeats(true);
+    });
+  </script>
+</body>
+</html>

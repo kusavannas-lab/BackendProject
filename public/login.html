@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Customer Login — MallCine</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div id="navbar"></div>
+
+  <main class="auth-main">
+    <div class="form-card">
+      <span class="pill pill-red" style="margin-bottom:10px;">CUSTOMER ACCESS</span>
+      <h2 style="margin-bottom: 6px;">Customer Login</h2>
+      <p class="section-subtitle" style="margin-bottom: 22px;">Sign in with your MallCine account to book seats and view tickets.</p>
+
+      <div id="loginAlert" class="alert"></div>
+
+      <form id="loginForm">
+        <div class="form-group">
+          <label for="email">Email Address</label>
+          <input type="email" id="email" required placeholder="you@example.com" />
+        </div>
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input type="password" id="password" required placeholder="Enter your password" />
+        </div>
+        <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 6px;">Log In</button>
+      </form>
+
+      <p class="section-subtitle" style="margin-top: 18px; text-align: center;">
+        New customer? <a href="/register.html" style="color: var(--accent-soft); font-weight: 600;">Create an account</a><br/>
+        Are you the mall administrator? <a href="/admin/login.html" style="color: var(--accent-soft); font-weight: 600;">Admin Login</a>
+      </p>
+    </div>
+  </main>
+
+  <footer>
+    <div class="container">
+      <span id="footerMallInfo">MallCine — Single Mall Movie Ticket Booking System</span>
+    </div>
+  </footer>
+
+  <script src="/js/api.js"></script>
+  <script>
+    initNavbar();
+
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      hideAlert('loginAlert');
+
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+      const submitBtn = e.target.querySelector('button[type="submit"]');
+      setButtonLoading(submitBtn, true, 'Signing in...');
+
+      try {
+        const res = await apiRequest('/auth/login', {
+          method: 'POST',
+          body: JSON.stringify({ email, password })
+        });
+
+        saveAuth(res.data.token, res.data.user);
+        const params = new URLSearchParams(window.location.search);
+        const redirect = params.get('redirect');
+
+        if (res.data.user.role === 'admin' && !redirect) {
+          window.location.href = '/admin/dashboard.html';
+        } else {
+          window.location.href = redirect || '/movies.html';
+        }
+      } catch (err) {
+        setButtonLoading(submitBtn, false);
+        showAlert('loginAlert', err.message);
+      }
+    });
+  </script>
+</body>
+</html>

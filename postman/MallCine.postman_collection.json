@@ -1,0 +1,309 @@
+{
+  "info": {
+    "name": "MallCine - Single Mall Movie Ticket Booking API",
+    "_postman_id": "a7b9d4c2-1111-4444-8888-mallcinev10001",
+    "description": "Complete Postman collection for testing MallCine REST APIs (/api/v1) across Authentication, Customer Profile, Movies, 3 Fixed Halls, Shows, Seat Availability, Bookings, Simulated Payments, and Admin Reports/CSV Export.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000/api/v1" },
+    { "key": "customerToken", "value": "" },
+    { "key": "adminToken", "value": "" },
+    { "key": "movieId", "value": "" },
+    { "key": "hallId", "value": "" },
+    { "key": "showId", "value": "" },
+    { "key": "bookingId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Authentication",
+      "item": [
+        {
+          "name": "Register Customer",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Rahul Sharma\",\n  \"email\": \"rahul@example.com\",\n  \"phone\": \"9876543210\",\n  \"password\": \"Password123\",\n  \"confirmPassword\": \"Password123\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/register"
+          }
+        },
+        {
+          "name": "Login Customer",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"rahul@example.com\",\n  \"password\": \"Password123\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Login Admin (Seeded)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@mallcine.com\",\n  \"password\": \"Admin@MallCine2026\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Get Current User (/auth/me)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{customerToken}}" }],
+            "url": "{{baseUrl}}/auth/me"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Movies",
+      "item": [
+        {
+          "name": "List / Search / Filter Movies",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/movies?search=Solaris&language=English&genre=Sci-Fi"
+          }
+        },
+        {
+          "name": "Get Movie Details & Shows",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/movies/{{movieId}}"
+          }
+        },
+        {
+          "name": "Create Movie with Poster Upload (Admin)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "title", "value": "New Cinema Feature", "type": "text" },
+                { "key": "description", "value": "Sample movie uploaded via Postman.", "type": "text" },
+                { "key": "genre", "value": "Action", "type": "text" },
+                { "key": "language", "value": "English", "type": "text" },
+                { "key": "duration", "value": "130", "type": "text" },
+                { "key": "releaseDate", "value": "2026-12-20", "type": "text" },
+                { "key": "status", "value": "now_showing", "type": "text" },
+                { "key": "poster", "type": "file", "src": "" }
+              ]
+            },
+            "url": "{{baseUrl}}/movies"
+          }
+        },
+        {
+          "name": "Update Movie (Admin)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rating\": \"U\",\n  \"status\": \"now_showing\"\n}"
+            },
+            "url": "{{baseUrl}}/movies/{{movieId}}"
+          }
+        },
+        {
+          "name": "Deactivate Movie (Admin)",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/movies/{{movieId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Three Fixed Halls",
+      "item": [
+        {
+          "name": "Get All 3 Halls",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/halls"
+          }
+        },
+        {
+          "name": "Update Hall Seating Layout (Admin)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"hallName\": \"Hall 1 - Grand IMAX (Demo)\",\n  \"rows\": 5,\n  \"seatsPerRow\": 8,\n  \"premiumRows\": 2,\n  \"premiumMultiplier\": 1.4,\n  \"isActive\": true\n}"
+            },
+            "url": "{{baseUrl}}/halls/{{hallId}}"
+          }
+        },
+        {
+          "name": "Attempt to Create 4th Hall (Expect 403 Forbidden)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"hallNumber\": 4,\n  \"hallName\": \"Hall 4\",\n  \"rows\": 5,\n  \"seatsPerRow\": 8\n}"
+            },
+            "url": "{{baseUrl}}/halls"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Shows & Seat Availability",
+      "item": [
+        {
+          "name": "List Shows",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/shows"
+          }
+        },
+        {
+          "name": "Create Show (Admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"movie\": \"{{movieId}}\",\n  \"hall\": \"{{hallId}}\",\n  \"showDate\": \"2026-12-25\",\n  \"startTime\": \"16:00\",\n  \"ticketPrice\": 250\n}"
+            },
+            "url": "{{baseUrl}}/shows"
+          }
+        },
+        {
+          "name": "Get Show Seat Availability",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/shows/{{showId}}/seats"
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Bookings & Simulated Payments",
+      "item": [
+        {
+          "name": "Create Pending Booking",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{customerToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"showId\": \"{{showId}}\",\n  \"selectedSeats\": [\"A1\", \"E1\"]\n}"
+            },
+            "url": "{{baseUrl}}/bookings"
+          }
+        },
+        {
+          "name": "Process Simulated Payment (SUCCESS)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{customerToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"paymentMethod\": \"SIMULATED_UPI\",\n  \"simulateOutcome\": \"SUCCESS\"\n}"
+            },
+            "url": "{{baseUrl}}/payments/{{bookingId}}/process"
+          }
+        },
+        {
+          "name": "Process Simulated Payment (FAIL)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{customerToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"paymentMethod\": \"SIMULATED_CARD\",\n  \"simulateOutcome\": \"FAIL\"\n}"
+            },
+            "url": "{{baseUrl}}/payments/{{bookingId}}/process"
+          }
+        },
+        {
+          "name": "Get My Bookings",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{customerToken}}" }],
+            "url": "{{baseUrl}}/bookings/my-bookings"
+          }
+        },
+        {
+          "name": "Cancel Booking",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{customerToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Customer requested cancellation\"\n}"
+            },
+            "url": "{{baseUrl}}/bookings/{{bookingId}}/cancel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Admin Reports & Streaming CSV",
+      "item": [
+        {
+          "name": "Admin Dashboard Statistics",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/admin/dashboard"
+          }
+        },
+        {
+          "name": "Generate Booking Report JSON",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/admin/reports?status=CONFIRMED"
+          }
+        },
+        {
+          "name": "Export Booking Report CSV (Node.js Stream)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/admin/reports/export?status=ALL"
+          }
+        }
+      ]
+    }
+  ]
+}

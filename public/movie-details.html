@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Movie Details — MallCine</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div id="navbar"></div>
+
+  <section class="section">
+    <div class="container">
+      <div id="movieDetailsContainer">
+        <p class="section-subtitle">Loading movie details...</p>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="container">
+      <span id="footerMallInfo">MallCine — Single Mall Movie Ticket Booking System</span>
+    </div>
+  </footer>
+
+  <script src="/js/api.js"></script>
+  <script>
+    async function loadMovieDetails() {
+      await initNavbar('movies');
+      const params = new URLSearchParams(window.location.search);
+      const movieId = params.get('id');
+      const container = document.getElementById('movieDetailsContainer');
+      container.innerHTML = animLoader('time', 'Loading showtimes & details...');
+
+      if (!movieId) {
+        container.innerHTML = '<div class="alert alert-error show">Missing movie ID.</div>';
+        return;
+      }
+
+      try {
+        const res = await apiRequest(`/movies/${movieId}`);
+        const { movie, shows } = res.data;
+
+        // Group shows by date
+        const grouped = {};
+        for (const s of shows) {
+          const dateKey = formatDate(s.showDate);
+          if (!grouped[dateKey]) grouped[dateKey] = [];
+          grouped[dateKey].push(s);
+        }
+
+        const castText = (movie.cast || []).length ? movie.cast.join(', ') : 'Not specified';
+
+        const showsHtml = Object.keys(grouped).length
+          ? Object.entries(grouped).map(([dateLabel, dayShows]) => `
+              <div class="card" style="margin-bottom:14px;">
+                <div class="card-body">
+                  <h4 style="margin-bottom:12px;">${escapeHtml(dateLabel)}</h4>
+                  <div style="display:flex; flex-wrap:wrap; gap:12px;">
+                    ${dayShows.map((s) => `
+                      <a href="/seats.html?showId=${s._id}" class="btn btn-outline" style="flex-direction:column; align-items:flex-start; min-width:190px;">
+                        <span style="font-size:1rem; color:var(--text-primary);">${escapeHtml(s.startTime)} - ${escapeHtml(s.endTime)}</span>
+                        <span style="font-size:0.78rem; color:var(--text-secondary);">${escapeHtml(s.hall ? s.hall.hallName : '')}</span>
+                        <span class="pill pill-red" style="margin-top:4px;">From ${formatCurrency(s.ticketPrice)}</span>
+                      </a>
+                    `).join('')}
+                  </div>
+                </div>
+              </div>
+            `).join('')
+          : '<div class="card"><div class="card-body"><p class="section-subtitle">No upcoming shows scheduled for this movie yet.</p></div></div>';
+
+        container.innerHTML = `
+          <div class="card" style="margin-bottom:28px;">
+            <div class="card-body" style="display:grid; grid-template-columns: 260px 1fr; gap:28px; align-items:start;">
+              <img src="${escapeHtml(movie.poster || '/images/default-poster.svg')}" alt="${escapeHtml(movie.title)}" style="width:100%; border-radius:10px;" />
+              <div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+                  <span class="pill pill-red">${escapeHtml(movie.language)}</span>
+                  <span class="pill">${escapeHtml(movie.genre)}</span>
+                  <span class="pill">${movie.duration} mins</span>
+                  <span class="pill">${escapeHtml(movie.rating || 'UA')}</span>
+                  <span class="pill ${statusPillClass(movie.status)}">${movie.status === 'now_showing' ? 'Now Showing' : 'Upcoming'}</span>
+                </div>
+                <h1 style="font-size:2rem; margin-bottom:12px;">${escapeHtml(movie.title)}</h1>
+                <p style="color:var(--text-secondary); margin-bottom:16px;">${escapeHtml(movie.description)}</p>
+                <p style="font-size:0.92rem; margin-bottom:6px;"><strong>Release Date:</strong> ${formatDate(movie.releaseDate)}</p>
+                <p style="font-size:0.92rem;"><strong>Cast:</strong> ${escapeHtml(castText)}</p>
+              </div>
+            </div>
+          </div>
+
+          <h2 style="margin-bottom:14px;">Available Dates &amp; Show Timings</h2>
+          ${showsHtml}
+        `;
+      } catch (err) {
+        container.innerHTML = `<div class="alert alert-error show">${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    loadMovieDetails();
+  </script>
+</body>
+</html>

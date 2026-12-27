@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MallCine — Single Mall Movie Ticket Booking</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div id="navbar"></div>
+
+  <section class="hero">
+    <div class="container hero-grid">
+      <div>
+        <span class="hero-tag" id="heroMallTag">Single Mall • 3 Exclusive Cinema Halls</span>
+        <h1>Book Your Next Cinema Experience at <span id="heroMallName">MJR Square Mall</span></h1>
+        <p id="heroMallAddress">
+          Browse now showing and upcoming movies across our three dedicated cinema halls. Select your seats live and confirm your tickets in seconds.
+        </p>
+        <form class="search-bar" id="homeSearchForm">
+          <input type="text" id="homeSearchInput" placeholder="Search movies by title..." />
+          <button type="submit" id="homeSearchBtn" class="btn btn-primary">Search</button>
+        </form>
+      </div>
+      <div class="card">
+        <div class="card-body">
+          <h3 style="margin-bottom: 10px;">Three Fixed Cinema Halls</h3>
+          <p class="section-subtitle" style="margin-bottom: 14px;">
+            Exclusive single-mall screening across 3 permanent screens with Regular &amp; Premium seating.
+          </p>
+          <div id="heroHallsPreview" style="display: grid; gap: 10px;"></div>
+          <a href="/halls.html" class="btn btn-secondary" style="width: 100%; margin-top: 14px;">Explore All 3 Halls &amp; Timings</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="section-header">
+        <div>
+          <h2>Currently Showing</h2>
+          <p class="section-subtitle">Book tickets now across Hall 1, Hall 2, and Hall 3</p>
+        </div>
+        <a href="/movies.html" class="btn btn-outline btn-sm">Browse All Movies</a>
+      </div>
+      <div id="nowShowingGrid" class="grid-movies"></div>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top: 10px;">
+    <div class="container">
+      <div class="section-header">
+        <div>
+          <h2>Upcoming Movies</h2>
+          <p class="section-subtitle">Releasing soon at our mall</p>
+        </div>
+      </div>
+      <div id="upcomingGrid" class="grid-movies"></div>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top: 10px;">
+    <div class="container">
+      <div class="section-header">
+        <div>
+          <h2>Our Three Cinema Halls</h2>
+          <p class="section-subtitle">Real-time capacities and active screens</p>
+        </div>
+        <a href="/halls.html" class="btn btn-primary btn-sm">View Hall Schedules</a>
+      </div>
+      <div id="threeHallsGrid" class="grid-halls"></div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="container">
+      <span id="footerMallInfo">MallCine — Single Mall Movie Ticket Booking System</span>
+    </div>
+  </footer>
+
+  <script src="/js/api.js"></script>
+  <script>
+    function renderMovieCard(movie) {
+      return `
+        <div class="card movie-card">
+          <img class="movie-poster" src="${escapeHtml(movie.poster || '/images/default-poster.svg')}" alt="${escapeHtml(movie.title)}" />
+          <div class="card-body">
+            <h3 style="font-size:1.05rem;">${escapeHtml(movie.title)}</h3>
+            <div class="movie-meta">
+              <span class="pill pill-red">${escapeHtml(movie.language)}</span>
+              <span class="pill">${escapeHtml(movie.genre)}</span>
+              <span class="pill">${movie.duration} min</span>
+            </div>
+            <p class="section-subtitle" style="font-size:0.83rem; margin-bottom:14px; flex:1;">
+              ${escapeHtml((movie.description || '').slice(0, 88))}...
+            </p>
+            <a href="/movie-details.html?id=${movie._id}" class="btn ${movie.status === 'now_showing' ? 'btn-primary' : 'btn-outline'} btn-sm" style="width:100%;">
+              ${movie.status === 'now_showing' ? 'View Shows & Book' : 'View Details'}
+            </a>
+          </div>
+        </div>
+      `;
+    }
+
+    async function loadHomePage() {
+      await initNavbar('home');
+      const searchBtn = document.getElementById('homeSearchBtn');
+      if (searchBtn) searchBtn.innerHTML = `${animIcon('search')} <span>Search</span>`;
+
+      document.getElementById('nowShowingGrid').innerHTML = animLoader('dots', 'Loading movies...');
+      document.getElementById('threeHallsGrid').innerHTML = animLoader('ripple', 'Syncing 3 cinema halls...');
+
+      try {
+        const [mallRes, nowRes, upcomingRes, hallsRes] = await Promise.all([
+          apiRequest('/mall'),
+          apiRequest('/movies?status=now_showing&limit=8'),
+          apiRequest('/movies?status=upcoming&limit=4'),
+          apiRequest('/halls')
+        ]);
+
+        if (mallRes.data) {
+          document.getElementById('heroMallName').textContent = mallRes.data.mallName;
+          const hasRealAddress = mallRes.data.mallAddress && !mallRes.data.mallAddress.startsWith('[');
+          document.getElementById('heroMallAddress').textContent = hasRealAddress
+            ? `${mallRes.data.mallAddress} — Browse now showing and upcoming movies across our 3 cinema halls.`
+            : 'Single Mall Multiplex — Browse now showing and upcoming movies across our 3 dedicated cinema halls.';
+        }
+
+        const nowMovies = nowRes.data.movies || [];
+        document.getElementById('nowShowingGrid').innerHTML = nowMovies.length
+          ? nowMovies.map(renderMovieCard).join('')
+          : '<p class="section-subtitle">No movies currently showing.</p>';
+
+        const upMovies = upcomingRes.data.movies || [];
+        document.getElementById('upcomingGrid').innerHTML = upMovies.length
+          ? upMovies.map(renderMovieCard).join('')
+          : '<p class="section-subtitle">No upcoming movies announced yet.</p>';
+
+        const halls = hallsRes.data.halls || [];
+        document.getElementById('heroHallsPreview').innerHTML = halls.map((h) => `
+          <div style="display:flex; justify-content:space-between; align-items:center; padding:10px 12px; background:var(--bg-primary); border-radius:8px; border:1px solid var(--border-color);">
+            <div>
+              <strong>${escapeHtml(h.hallName)}</strong>
+              <div class="section-subtitle" style="font-size:0.8rem;">Hall #${h.hallNumber} • ${h.rows}×${h.seatsPerRow} layout</div>
+            </div>
+            <span class="pill ${h.isActive ? 'pill-green' : 'pill-red'}">${h.totalSeats} Seats</span>
+          </div>
+        `).join('');
+
+        document.getElementById('threeHallsGrid').innerHTML = halls.map((h) => `
+          <div class="card">
+            <div class="card-body">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                <span class="pill pill-red">Hall ${h.hallNumber}</span>
+                <span class="pill ${h.isActive ? 'pill-green' : 'pill-red'}">${h.isActive ? 'Active' : 'Inactive'}</span>
+              </div>
+              <h3 style="margin-bottom:6px;">${escapeHtml(h.hallName)}</h3>
+              <p class="section-subtitle" style="margin-bottom:12px;">
+                Capacity: ${h.totalSeats} seats (${h.rows} rows × ${h.seatsPerRow} seats/row)
+              </p>
+              <p class="section-subtitle" style="margin-bottom:14px;">
+                Upcoming Scheduled Shows: <strong>${(h.upcomingShows || []).length}</strong>
+              </p>
+              <a href="/halls.html?hall=${h._id}" class="btn btn-outline btn-sm">View Shows in Hall ${h.hallNumber}</a>
+            </div>
+          </div>
+        `).join('');
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    document.getElementById('homeSearchForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const q = document.getElementById('homeSearchInput').value.trim();
+      window.location.href = `/movies.html${q ? `?search=${encodeURIComponent(q)}` : ''}`;
+    });
+
+    loadHomePage();
+  </script>
+</body>
+</html>
